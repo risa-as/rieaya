@@ -1,26 +1,175 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-cairo), system-ui, sans-serif;
+  --color-brand-50: #ecfdf8;
+  --color-brand-100: #d1faec;
+  --color-brand-200: #a7f3da;
+  --color-brand-500: #10b981;
+  --color-brand-600: #0d9488;
+  --color-brand-700: #0f766e;
+  --color-brand-800: #115e59;
+  --color-brand-900: #134e4a;
+
+  /* حواف خفيفة وموحّدة: الأزرار والحقول 6px، والبطاقات 8px */
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
+  --radius-2xl: 8px;
+  --radius-3xl: 8px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #f4f7f6;
+  color: #1f2937;
 }
+
+/* حقول النماذج */
+@utility input {
+  @apply w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-base outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-200;
+}
+@utility label {
+  @apply mb-1 block text-sm font-semibold text-gray-700;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-60;
+}
+@utility btn-primary {
+  @apply btn bg-brand-600 text-white hover:bg-brand-700;
+}
+@utility btn-secondary {
+  @apply btn border border-gray-300 bg-white text-gray-800 hover:bg-gray-50;
+}
+@utility btn-danger {
+  @apply btn bg-red-600 text-white hover:bg-red-700;
+}
+@utility btn-whatsapp {
+  @apply btn bg-[#25D366] text-white hover:bg-[#1ebe5b];
+}
+@utility card {
+  @apply rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5;
+}
+
+/* نافذة التأكيد */
+.confirm-dialog[open] {
+  animation: dialog-in 160ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.confirm-dialog[open]::backdrop {
+  animation: backdrop-in 160ms ease-out;
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confirm-dialog[open],
+  .confirm-dialog[open]::backdrop {
+    animation: none;
+  }
+}
+
+/* تأثير «تم الصرف» */
+.dispensed-in {
+  animation: dispensed-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.dispensed-in .dispensed-badge {
+  animation: dispensed-pop 520ms 120ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+.dispensed-in .dispensed-check {
+  stroke-dasharray: 24;
+  animation: dispensed-draw 380ms 420ms ease-out both;
+}
+.dispensed-in .dispensed-ring {
+  animation: dispensed-ring 1100ms 300ms ease-out 2 both;
+}
+.dispensed-in .dispensed-item {
+  animation: dispensed-item 300ms ease-out both;
+}
+@keyframes dispensed-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+}
+@keyframes dispensed-pop {
+  from { transform: scale(0.4); opacity: 0; }
+}
+@keyframes dispensed-draw {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes dispensed-ring {
+  from { transform: scale(1); opacity: 0.55; }
+  to { transform: scale(1.9); opacity: 0; }
+}
+@keyframes dispensed-item {
+  from { opacity: 0; transform: translateY(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dispensed-in, .dispensed-in * { animation: none !important; }
+}
+
+/* طباعة الهوية */
+@media print {
+  @page {
+    /* مقاس ID-1 (ISO/IEC 7810) — نفس مقاس البطاقة الوطنية العراقية */
+    size: 85.6mm 53.98mm;
+    margin: 0;
+  }
+  body {
+    background: white;
+  }
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* صفحة البطاقة: لا يُطبع إلا البطاقة نفسها.
+     يخفي أي عنصر آخر مهما كان مصدره (أدوات Next للتطوير، إضافات المتصفح، رسائل عائمة...) */
+  body:has(.card-sheet) * {
+    visibility: hidden !important;
+  }
+  body:has(.card-sheet) .card-sheet,
+  body:has(.card-sheet) .card-sheet * {
+    visibility: visible !important;
+  }
+  nextjs-portal {
+    display: none !important;
+  }
+
+  /* كل وجه من البطاقة في صفحة مستقلة بمقاسها بالضبط */
+  .card-sheet {
+    width: 85.6mm;
+    height: 53.98mm;
+    overflow: hidden;
+    margin: 0 !important;
+  }
+  .card-sheet > div {
+    margin: 0 !important;
+  }
+  /* الورق مستطيل: في الطباعة تكون الزوايا قائمة حتى يصل لون الشريط السفلي
+     إلى حواف الورقة بدل أن يظهر بياض الورق خلف الانحناء. على الشاشة يبقى الانحناء. */
+  .card-sheet > div,
+  .card-sheet > div > div {
+    border-radius: 0 !important;
+  }
+  .card-sheet + .card-sheet {
+    break-before: page;
+  }
+  body[data-print-back="0"] .card-back {
+    display: none;
+  }
+}
+
+
+

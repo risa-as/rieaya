@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# رعاية — نظام متابعة المرضى المزمنين
 
-## Getting Started
+نظام ويب للصيدلية يعمل من الحاسبة والموبايل:
+- هوية لكل مريض مزمن برقم خاص (`CH-00001`) و QR، قابلة للطباعة بمقاس البطاقة.
+- كتابة الرقم أو مسح الـ QR يعرض **أدوية المريض بالصور**.
+- سجل صرف شهري وتذكير بموعد الاستلام.
+- **واتساب بنظامين**: يدوي (wa.me) وآلي عبر مزود API قابل للتبديل، مع جدولة.
 
-First, run the development server:
+**التقنيات:** Next.js 16 · TypeScript · Tailwind CSS 4 · PostgreSQL · Prisma 7 · Zod · jose
+
+---
+
+## التشغيل لأول مرة
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run db:up        # تشغيل PostgreSQL في Docker على المنفذ 5434
+npm run db:deploy    # إنشاء الجداول
+npm run db:seed      # إنشاء حساب المدير وقوالب رسائل جاهزة
+npm run dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+بيانات دخول المدير موجودة في ملف `.env` (`ADMIN_USERNAME` / `ADMIN_PASSWORD`). غيّر كلمة المرور من صفحة الإعدادات بعد أول دخول.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+للتشغيل الفعلي: `npm run build` ثم `npm start`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## نظام الواتساب
 
-To learn more about Next.js, take a look at the following resources:
+### طبقة الإرسال القابلة للتبديل
+كل المزودين ينفّذون نفس الواجهة `WhatsAppProvider` في `src/lib/whatsapp/`:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| المزود | الملف | النوع |
+|---|---|---|
+| Green API | `providers/greenapi.ts` | غير رسمي، بدون توثيق |
+| UltraMsg | `providers/ultramsg.ts` | غير رسمي، بدون توثيق |
+| Meta Cloud API | `providers/meta.ts` | رسمي |
+| Twilio | `providers/twilio.ts` | رسمي |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**التبديل:** من صفحة **الإعدادات**، باختيار المزود وإدخال مفاتيحه. باقي النظام (الجدولة، الحملات، التذكيرات) لا يتغير.
+لإضافة مزود جديد: أنشئ ملفاً ينفّذ `WhatsAppProvider` وأضفه في `createProvider()` داخل `src/lib/whatsapp/index.ts`.
 
-## Deploy on Vercel
+### ربط Green API (للبدء مجاناً)
+1. سجّل في green-api.com وأنشئ Instance (الخطة المجانية للتجربة).
+2. امسح الـ QR من واتساب الموبايل (يُفضَّل رقم منفصل للصيدلية).
+3. في الإعدادات: اختر Green API، والصق `idInstance` و `apiTokenInstance` و `apiUrl`.
+4. اضغط «فحص حالة المزود» ثم «إرسال تجربة».
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### الإرسال الآلي
+- **حملات جماعية** (`/messages/campaigns`): للجميع أو حسب المرض، الآن أو في وقت محدد.
+- **رسائل خاصة لكل مريض** (من صفحة المريض): بوقت محدد، مع تكرار يومي أو أسبوعي أو شهري.
+- **تذكير الاستلام**: آلي أو يدوي أو متوقف، حسب الإعدادات.
+- **حماية الرقم:** فاصل عشوائي بين الرسائل، وحد يومي، وساعات إرسال، ورسائل مخصصة بالاسم، وإيقاف تلقائي عندما يرسل المريض «إيقاف».
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### الإرسال اليدوي
+- صفحة **رسائل اليوم** (`/messages/manual`) تعرض المرضى المستحقين للتذكير. زر «فتح واتساب» يفتح المحادثة والرسالة جاهزة، وتُسجَّل في السجل.
+- من صفحة أي مريض يمكن كتابة رسالة وإرسالها يدوياً أو عبر الـ API.
+
+### المجدول
+- `SCHEDULER_MODE=internal` (الافتراضي): يعمل داخل سيرفر Next، وهو مناسب لسيرفر واحد يعمل باستمرار (VPS أو حاسبة الصيدلية).
+- `SCHEDULER_MODE=external`: شغّل `npm run worker` كعملية منفصلة، أو استدعِ `GET /api/cron` كل دقيقة مع `Authorization: Bearer <CRON_SECRET>`. هذا هو الخيار المناسب لـ Vercel.
+
+### Webhook (حالة الوصول/القراءة + «إيقاف»)
+ضع في لوحة المزود العنوان التالي، وهو يحتاج أن يكون الموقع منشوراً على الإنترنت:
+```
+https://<موقعك>/api/whatsapp/webhook?token=<WEBHOOK_SECRET>
+```
+
+---
+
+## ملاحظات
+- صور الأدوية والمرضى تُحفظ في مجلد `uploads/`، وتُعرض للمستخدمين المسجلين فقط. انسخ هذا المجلد احتياطياً مع قاعدة البيانات.
+- الـ QR على الهوية يحتوي رابطاً برقم الهوية فقط، ولا يعرض أي بيانات بدون تسجيل دخول.
+- مسح الـ QR من داخل الموقع يعمل على Chrome/Edge، ويحتاج https أو localhost. كاميرا الموبايل العادية تفتح الرابط مباشرة أيضاً.
+- اضبط `APP_URL` في `.env` على عنوان الموقع الحقيقي قبل طباعة الهويات، لأن رابط الـ QR مبني عليه.

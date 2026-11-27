@@ -1,0 +1,283 @@
+// مخطط قاعدة بيانات نظام هوية المريض المزمن
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ===================== المستخدمون =====================
+
+enum Role {
+  ADMIN
+  STAFF
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  username     String   @unique
+  passwordHash String
+  role         Role     @default(STAFF)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  dispensings Dispensing[]
+  messages    Message[]
+  campaigns   Campaign[]
+}
+
+// ===================== المرضى والأدوية =====================
+
+model Patient {
+  id         String   @id @default(cuid())
+  cardNumber String   @unique
+  fullName   String
+  phone      String?
+  // رقم الواتساب بصيغة دولية بدون + مثل 9647701234567
+  whatsapp   String?
+  gender     String?
+  birthYear  Int?
+  diseases   String[]
+  notes      String?
+  photoUrl   String?
+  active     Boolean  @default(true)
+
+  // إعدادات الرسائل
+  whatsappOptIn         Boolean   @default(true)
+  whatsappOptOutAt      DateTime?
+  refillReminderEnabled Boolean   @default(true)
+  refillIntervalDays    Int       @default(30)
+  reminderDaysBefore    Int       @default(3)
+  lastDispensedAt       DateTime?
+  // موعد الاستلام القادم (محسوب: أقرب دواء ينفد). يكتبه فقط recomputeNextRefill() في lib/supply.ts
+  nextRefillAt          DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  medications PatientMedication[]
+  dispensings Dispensing[]
+  messages    Message[]
+  schedules   PatientSchedule[]
+
+  @@index([fullName])
+  @@index([whatsapp])
+}
+
+model Medication {
+  id             String   @id @default(cuid())
+  tradeName      String
+  scientificName String?
+  strength       String?
+  form           String?
+  // محتوى العبوة لحساب أيام الدواء: مثلاً 30 حبة، 300 وحدة، 120 مل، 200 بخة
+  packSize       Float?
+  packUnit       String?
+  imageUrl       String?
+  notes          String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  patients        PatientMedication[]
+  dispensingItems DispensingItem[]
+
+  @@index([tradeName])
+}
+
+model PatientMedication {
+  id              String   @id @default(cuid())
+  patientId       String
+  medicationId    String
+  dosage          String?
+  frequency       String?
+  monthlyQuantity String?
+  notes           String?
+  // بيانات رقمية لحساب الأيام: الجرعة × المرات يومياً
+  doseAmount      Float?
+  timesPerDay     Int?
+  // دواء عند الحاجة: لا تُحسب له أيام ولا يؤثر على موعد الاستلام
+  asNeeded        Boolean  @default(false)
+  // عدد العبوات التي تُصرف عادةً
+  defaultPacks    Float?
+  createdAt       DateTime @default(now())
+
+  patient    Patient    @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  medication Medication @relation(fields: [medicationId], references: [id], onDelete: Restrict)
+
+  @@unique([patientId, medicationId])
+}
+
+model Dispensing {
+  id          String   @id @default(cuid())
+  patientId   String
+  userId      String?
+  dispensedAt DateTime @default(now())
+  notes       String?
+
+  patient Patient          @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  user    User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items   DispensingItem[]
+
+  @@index([patientId, dispensedAt])
+}
+
+// الأدوية المصروفة في كل عملية صرف (يسمح بالصرف الجزئي ويحسب أيام كل دواء)
+model DispensingItem {
+  id           String  @id @default(cuid())
+  dispensingId String
+  medicationId String?
+  packs        Float
+  // عدد الوحدات وقت الصرف (packs × packSize) — لقطة ثابتة حتى لا يتغير السجل إذا عُدّل محتوى العبوة لاحقاً
+  units        Float?
+
+  dispensing Dispensing  @relation(fields: [dispensingId], references: [id], onDelete: Cascade)
+  medication Medication? @relation(fields: [medicationId], references: [id], onDelete: SetNull)
+
+  @@index([medicationId])
+  @@index([dispensingId])
+}
+
+// ===================== الواتساب =====================
+
+enum TemplateCategory {
+  REMINDER
+  GENERAL
+  MARKETING
+}
+
+model MessageTemplate {
+  id        String           @id @default(cuid())
+  name      String
+  body      String
+  category  TemplateCategory @default(GENERAL)
+  createdAt DateTime         @default(now())
+}
+
+enum CampaignStatus {
+  SCHEDULED
+  RUNNING
+  COMPLETED
+  CANCELLED
+}
+
+// رسالة جماعية مجدولة
+model Campaign {
+  id          String         @id @default(cuid())
+  title       String
+  body        String
+  scheduledAt DateTime
+  status      CampaignStatus @default(SCHEDULED)
+  // فلترة حسب المرض (فارغ = الجميع)
+  diseases    String[]
+  totalCount  Int            @default(0)
+  createdById String?
+  createdAt   DateTime       @default(now())
+
+  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  messages  Message[]
+
+  @@index([status, scheduledAt])
+}
+
+enum ScheduleRepeat {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+// رسالة خاصة لمريض بوقت معيّن (مع تكرار اختياري)
+model PatientSchedule {
+  id        String         @id @default(cuid())
+  patientId String
+  body      String
+  nextRunAt DateTime
+  repeat    ScheduleRepeat @default(NONE)
+  active    Boolean        @default(true)
+  lastRunAt DateTime?
+  createdAt DateTime       @default(now())
+
+  patient  Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([active, nextRunAt])
+}
+
+enum MessageChannel {
+  API
+  MANUAL
+}
+
+enum MessageSource {
+  CAMPAIGN
+  SCHEDULE
+  REMINDER
+  DIRECT
+  TEST
+}
+
+enum MessageStatus {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  CANCELLED
+  MANUAL
+}
+
+model Message {
+  id                String         @id @default(cuid())
+  patientId         String?
+  phone             String
+  body              String
+  channel           MessageChannel @default(API)
+  source            MessageSource  @default(DIRECT)
+  status            MessageStatus  @default(QUEUED)
+  provider          String?
+  providerMessageId String?
+  error             String?
+  attempts          Int            @default(0)
+  scheduledFor      DateTime       @default(now())
+  sentAt            DateTime?
+  campaignId        String?
+  scheduleId        String?
+  createdById       String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  patient   Patient?         @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  campaign  Campaign?        @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  schedule  PatientSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  createdBy User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, scheduledFor])
+  @@index([patientId, createdAt])
+  @@index([providerMessageId])
+  @@index([campaignId])
+}
+
+// ===================== الإعدادات =====================
+
+model Setting {
+  key   String @id
+  value String
+}
+
+// قائمة الأمراض المزمنة القابلة للتعديل من الإعدادات.
+// المريض والحملة يخزّنان أسماء الأمراض (diseases String[])، وعند تعديل الاسم يُحدَّث فيهما.
+model Disease {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  color     String   @default("teal")
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([active, sortOrder])
+}
