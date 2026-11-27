@@ -23,6 +23,7 @@ import { getSettings } from "@/lib/settings";
 import { doseText, fmt, lastItemsFor, medSupply } from "@/lib/supply";
 import { nextRefillDate } from "@/lib/template";
 import { createProvider } from "@/lib/whatsapp";
+import { MessageError } from "@/components/message-error";
 
 export async function generateMetadata({ params }: PageProps<"/patients/[id]">) {
   const { id } = await params;
@@ -603,7 +604,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
                         {m.status === "MANUAL" && <span className="rounded bg-white/70 px-1.5 py-px text-[10px] font-bold text-violet-700">يدوي</span>}
                       </p>
                       <p className="line-clamp-3 whitespace-pre-wrap break-words text-sm leading-6 text-gray-900">{m.body}</p>
-                      {m.error && <p className="mt-1 text-xs font-semibold text-red-600">{m.error}</p>}
+                      {m.error && <MessageError raw={m.error} compact />}
                       <p className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-gray-500">
                         {formatDateTime(m.sentAt ?? m.scheduledFor)}
                         <MsgStatus status={m.status} />
@@ -638,7 +639,7 @@ const PANEL_TONES = {
 
 function Panel({ id, title, hint, count, icon, tone = "brand", children }: { id?: string; title: string; hint?: string; count?: number; icon: ReactNode; tone?: keyof typeof PANEL_TONES; children: ReactNode }) {
   return (
-    <section id={id} className="card scroll-mt-24 p-0 sm:p-0">
+    <section id={id} className="card min-w-0 scroll-mt-24 p-0 sm:p-0">
       <header className="flex items-center gap-3 border-b border-gray-100 px-4 py-3.5 sm:px-5">
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${PANEL_TONES[tone]}`}>
           <Icon className="h-[18px] w-[18px]">{icon}</Icon>

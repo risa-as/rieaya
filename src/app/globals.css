@@ -5,6 +5,8 @@
   --color-brand-50: #ecfdf8;
   --color-brand-100: #d1faec;
   --color-brand-200: #a7f3da;
+  --color-brand-300: #6ee7c4;
+  --color-brand-400: #2dd4bf;
   --color-brand-500: #10b981;
   --color-brand-600: #0d9488;
   --color-brand-700: #0f766e;
@@ -133,6 +135,24 @@ body {
   .saved-flash, .saved-badge { animation: none; }
 }
 
+/* قوائم الاختيار المصممة */
+@keyframes sel-pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@keyframes sel-up { from { transform: translateY(100%); } }
+@keyframes sel-fade { from { opacity: 0; } }
+
+/* خط المسح في قارئ QR */
+.qr-scan-line {
+  top: 8%;
+  animation: qr-scan 2.2s ease-in-out infinite;
+}
+@keyframes qr-scan {
+  0%, 100% { top: 8%; }
+  50% { top: 90%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qr-scan-line { animation: none; top: 50%; }
+}
+
 /* طباعة الهوية */
 @media print {
   @page {
@@ -185,6 +205,7 @@ body {
     display: none;
   }
 }
+
 
 
 

@@ -10,6 +10,8 @@ import { SOURCE_LABELS, STATUS_LABELS } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { dateParts, daysAgo, formatDate, formatTime, relativeDay, startOfLocalDay } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
+import { Select } from "@/components/select";
+import { MessageError } from "@/components/message-error";
 
 export const metadata: Metadata = { title: "سجل الرسائل" };
 
@@ -195,13 +197,16 @@ export default async function MessagesPage({ searchParams }: PageProps<"/message
             )}
           </label>
           <div className="flex gap-2">
-            <label className="flex h-11 flex-1 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 sm:w-48 sm:flex-none">
-              <Icon className="h-4 w-4 shrink-0 text-gray-400"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5z" /></Icon>
-              <select name="source" defaultValue={source ?? ""} className="h-full min-w-0 flex-1 bg-transparent text-sm font-semibold text-gray-700 outline-none">
-                <option value="">كل الأنواع</option>
-                {SOURCES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-              </select>
-            </label>
+            <Select
+              name="source"
+              defaultValue={source ?? ""}
+              autoSubmit
+              ariaLabel="نوع الرسالة"
+              title="نوع الرسالة"
+              className="flex-1 sm:w-48 sm:flex-none"
+              icon={<Icon className="h-4 w-4 shrink-0 text-gray-400"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5z" /></Icon>}
+              options={[{ value: "", label: "كل الأنواع" }, ...SOURCES.map((s) => ({ value: s.key, label: s.label }))]}
+            />
             <button type="submit" className="btn-primary h-11 px-5">بحث</button>
           </div>
         </form>
@@ -270,12 +275,7 @@ export default async function MessagesPage({ searchParams }: PageProps<"/message
 
                         <p className="mt-1.5 line-clamp-2 whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">{m.body}</p>
 
-                        {m.error && (
-                          <p className="mt-2 flex items-start gap-1.5 rounded-md bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-100">
-                            <Icon className="mt-px h-3.5 w-3.5 shrink-0"><circle cx="12" cy="12" r="9" /><path d="M12 8v4M12 16h.01" /></Icon>
-                            {m.error}
-                          </p>
-                        )}
+                        {m.error && <MessageError raw={m.error} />}
 
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
                           <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${STATUS_LABELS[m.status].className}`}>

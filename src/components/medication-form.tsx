@@ -5,6 +5,7 @@ import { PhotoField } from "@/components/form-fields";
 import type { Medication } from "@/generated/prisma/client";
 import { MED_FORMS } from "@/lib/constants";
 import { PACK_UNITS } from "@/lib/supply-math";
+import { Select } from "./select";
 
 export function MedicationForm({ medication }: { medication?: Medication }) {
   return (
@@ -32,10 +33,13 @@ export function MedicationForm({ medication }: { medication?: Medication }) {
           <input name="strength" className="input" dir="ltr" placeholder="500mg" defaultValue={medication?.strength ?? ""} />
         </Field>
         <Field label="الشكل الدوائي">
-          <select name="form" className="input" defaultValue={medication?.form ?? ""}>
-            <option value="">—</option>
-            {MED_FORMS.map((f) => <option key={f}>{f}</option>)}
-          </select>
+          <Select
+            name="form"
+            defaultValue={medication?.form ?? ""}
+            placeholder="اختر الشكل"
+            title="الشكل الدوائي"
+            options={[{ value: "", label: "غير محدد" }, ...MED_FORMS.map((f) => ({ value: f, label: f }))]}
+          />
         </Field>
         <Field
           label="محتوى العبوة"
@@ -45,9 +49,15 @@ export function MedicationForm({ medication }: { medication?: Medication }) {
         >
           <div className="flex h-11 items-stretch overflow-hidden rounded-lg border border-gray-300 bg-white focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-200 sm:w-80">
             <input id="packSize" name="packSize" type="number" min={0.1} step="any" dir="ltr" inputMode="decimal" placeholder="30" defaultValue={medication?.packSize ?? ""} aria-label="محتوى العبوة" className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none" />
-            <select name="packUnit" aria-label="وحدة العبوة" defaultValue={medication?.packUnit ?? "حبة"} className="border-s border-gray-200 bg-gray-50 px-3 text-sm font-bold text-gray-700 outline-none">
-              {PACK_UNITS.map((u) => <option key={u}>{u}</option>)}
-            </select>
+            <Select
+              name="packUnit"
+              defaultValue={medication?.packUnit ?? "حبة"}
+              ariaLabel="وحدة العبوة"
+              title="وحدة العبوة"
+              className="w-32 shrink-0 border-s border-gray-200"
+              triggerClassName="flex h-full w-full items-center gap-1.5 bg-gray-50 px-3 text-start text-sm font-bold text-gray-700 outline-none"
+              options={PACK_UNITS.map((u) => ({ value: u, label: u }))}
+            />
           </div>
         </Field>
         <Field label="ملاحظات" className="sm:col-span-2">

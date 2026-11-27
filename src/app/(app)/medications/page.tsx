@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { MED_FORMS } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { fmt } from "@/lib/supply-math";
+import { Select } from "@/components/select";
 
 export const metadata: Metadata = { title: "مكتبة الأدوية" };
 
@@ -129,13 +130,17 @@ export default async function MedicationsPage({ searchParams }: PageProps<"/medi
               <input name="q" defaultValue={q} placeholder="ابحث بالاسم التجاري أو العلمي أو التركيز" aria-label="بحث" className="h-11 w-full bg-transparent pe-3 ps-11 text-sm outline-none placeholder:text-gray-400" />
             </label>
             <span className="hidden w-px self-stretch bg-gray-200 sm:my-2 sm:block" />
-            <label className="relative flex items-center rounded-lg border border-gray-300 bg-white sm:w-44 sm:rounded-none sm:border-0 sm:bg-transparent">
-              <select name="form" defaultValue={form} aria-label="الشكل الدوائي" className="h-11 w-full cursor-pointer appearance-none bg-transparent pe-9 ps-3.5 text-sm font-semibold text-gray-700 outline-none">
-                <option value="">كل الأشكال</option>
-                {MED_FORMS.map((f) => <option key={f}>{f}</option>)}
-              </select>
-              <Icon className="pointer-events-none absolute end-3 h-4 w-4 text-gray-400"><path d="M6 9l6 6 6-6" /></Icon>
-            </label>
+            <div className="rounded-lg border border-gray-300 bg-white sm:w-44 sm:rounded-none sm:border-0 sm:bg-transparent">
+              <Select
+                name="form"
+                defaultValue={form}
+                autoSubmit
+                ariaLabel="الشكل الدوائي"
+                title="الشكل الدوائي"
+                triggerClassName="flex h-11 w-full items-center gap-2 bg-transparent px-3.5 text-start text-sm outline-none"
+                options={[{ value: "", label: "كل الأشكال" }, ...MED_FORMS.map((f) => ({ value: f, label: f }))]}
+              />
+            </div>
           </div>
           <div className="flex gap-2 sm:ms-2">
             <button className="btn-primary h-11 flex-1 px-6">بحث</button>
@@ -191,13 +196,18 @@ export default async function MedicationsPage({ searchParams }: PageProps<"/medi
                 </div>
 
                 <div className="flex flex-1 flex-col p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="min-w-0 truncate font-extrabold text-gray-900" title={m.tradeName}>{m.tradeName}</p>
-                    {m.strength && <span className="shrink-0 rounded bg-brand-50 px-1.5 py-0.5 text-[11px] font-extrabold text-brand-700" dir="ltr">{m.strength}</span>}
-                  </div>
-                  {m.scientificName && <p className="truncate text-xs text-gray-500" dir="ltr" title={m.scientificName}>{m.scientificName}</p>}
+                  {/* الاسم كاملاً على سطرين كحد أقصى بارتفاع ثابت حتى تتساوى البطاقات */}
+                  <p dir="ltr" className="line-clamp-2 min-h-[2.6em] break-words text-right text-[15px] font-extrabold leading-[1.3] text-gray-900" title={m.tradeName}>
+                    {m.tradeName}
+                  </p>
+                  <p dir="ltr" className="mt-0.5 min-h-[1.25rem] truncate text-right text-xs text-gray-500" title={m.scientificName ?? undefined}>
+                    {m.scientificName ?? "—"}
+                  </p>
 
-                  <div className="mt-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-1">
+                    {m.strength && (
+                      <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-[11px] font-extrabold text-brand-700 ring-1 ring-inset ring-brand-100" dir="ltr">{m.strength}</span>
+                    )}
                     {m.packSize ? (
                       <span className="inline-flex items-center gap-1 rounded-md bg-gray-50 px-2 py-0.5 text-[11px] font-bold text-gray-700 ring-1 ring-inset ring-gray-200">
                         <Icon className="h-3 w-3 text-gray-400"><path d="M21 8l-9-5-9 5 9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8" /></Icon>

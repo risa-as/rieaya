@@ -6,6 +6,7 @@ import { addPatientMedication, dispenseAction } from "@/app/actions/patients";
 import { daysText } from "@/lib/format";
 import { dailyUse, daysFor, fmt, TIMES_PER_DAY } from "@/lib/supply-math";
 import { ActionForm, SubmitButton } from "./action-form";
+import { Select } from "./select";
 
 export type MedOption = { id: string; tradeName: string; strength: string | null; packSize: number | null; packUnit: string | null };
 
@@ -45,21 +46,28 @@ export function MedDoseForm({
   }, [dose, times, asNeeded, packs, med]);
 
   return (
-    <ActionForm action={addPatientMedication} resetOnSuccess={!fixedMedicationId} className="space-y-4">
+    <ActionForm action={addPatientMedication} resetOnSuccess={!fixedMedicationId} className="@container space-y-4">
       <input type="hidden" name="patientId" value={patientId} />
       {fixedMedicationId ? (
         <input type="hidden" name="medicationId" value={fixedMedicationId} />
       ) : (
         <div>
           <label className="label" htmlFor={`med-${patientId}`}>الدواء</label>
-          <select id={`med-${patientId}`} name="medicationId" className="input" required value={medId} onChange={(e) => setMedId(e.target.value)}>
-            <option value="" disabled>اختر من مكتبة الأدوية...</option>
-            {meds.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.tradeName} {m.strength ?? ""}
-              </option>
-            ))}
-          </select>
+          <Select
+            id={`med-${patientId}`}
+            name="medicationId"
+            required
+            searchable
+            value={medId}
+            onChange={setMedId}
+            placeholder="اختر من مكتبة الأدوية..."
+            title="اختر الدواء"
+            options={meds.map((m) => ({
+              value: m.id,
+              label: [m.tradeName, m.strength].filter(Boolean).join(" "),
+              hint: m.packSize ? `العبوة: ${m.packSize} ${m.packUnit ?? ""}` : "محتوى العبوة غير مسجّل",
+            }))}
+          />
         </div>
       )}
 
@@ -69,7 +77,7 @@ export function MedDoseForm({
         يُستخدم عند الحاجة فقط (مسكّن، بخاخ إسعافي...) — لا تُحسب له أيام
       </label>
 
-      <div className="grid gap-3 sm:grid-cols-[150px_1fr_150px]">
+      <div className="grid gap-3 @lg:grid-cols-2 @2xl:grid-cols-[150px_1fr_150px]">
         <div>
           <label className="label">الجرعة الواحدة</label>
           <div className="flex h-11 items-center rounded-lg border border-gray-300 bg-white focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-200">
@@ -78,13 +86,13 @@ export function MedDoseForm({
           </div>
         </div>
 
-        <div className={asNeeded ? "pointer-events-none opacity-40" : ""}>
+        <div className={`@lg:order-last @lg:col-span-2 @2xl:order-none @2xl:col-span-1 ${asNeeded ? "pointer-events-none opacity-40" : ""}`}>
           <span className="label">عدد المرات</span>
           <div className="grid h-11 grid-cols-4 gap-1 rounded-lg bg-gray-100 p-1">
             {TIMES_PER_DAY.map((t) => (
               <label key={t.value} className="cursor-pointer">
                 <input type="radio" name="timesPerDay" value={t.value} checked={times === t.value} onChange={() => setTimes(t.value)} className="peer sr-only" />
-                <span className="flex h-full items-center justify-center rounded-md text-xs font-bold text-gray-500 transition peer-checked:bg-white peer-checked:text-brand-700 peer-checked:shadow-sm">
+                <span className="flex h-full items-center justify-center whitespace-nowrap rounded-md px-1 text-xs font-bold text-gray-500 transition peer-checked:bg-white peer-checked:text-brand-700 peer-checked:shadow-sm">
                   {t.value === 1 ? "مرة" : t.value === 2 ? "مرتين" : `${t.value} مرات`}
                 </span>
               </label>

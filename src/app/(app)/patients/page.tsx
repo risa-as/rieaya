@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 import { colorOf, getActiveDiseases } from "@/lib/diseases";
 import { formatDate } from "@/lib/format";
 import { missingData, refillInfo, refillLabel, SOON_DAYS, STATE_PRIORITY, STATE_STYLES, type Missing, type RefillInfo } from "@/lib/patient-status";
+import { Select } from "@/components/select";
 
 export const metadata: Metadata = { title: "المرضى" };
 
@@ -193,24 +194,26 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
               )}
             </label>
             <span className="hidden w-px self-stretch bg-gray-200 sm:my-2 sm:block" />
-            <label className="relative flex items-center rounded-lg border border-gray-300 bg-white sm:w-48 sm:rounded-none sm:border-0 sm:bg-transparent">
-              <svg {...iconProps} className="pointer-events-none absolute start-3.5 h-4 w-4 text-gray-400">
-                <path d="M4 5h16l-6 8v6l-4-2v-4L4 5z" />
-              </svg>
-              <select
+            <div className="rounded-lg border border-gray-300 bg-white sm:w-48 sm:rounded-none sm:border-0 sm:bg-transparent">
+              <Select
                 name="disease"
                 defaultValue={disease}
-                className="h-11 w-full cursor-pointer appearance-none bg-transparent ps-10 pe-9 text-sm font-semibold text-gray-700 outline-none"
-                aria-label="المرض"
-              >
-                <option value="">كل الأمراض</option>
-                {diseaseList.map((d) => <option key={d.name}>{d.name}</option>)}
-                {disease && !diseaseList.some((d) => d.name === disease) && <option>{disease}</option>}
-              </select>
-              <svg {...iconProps} className="pointer-events-none absolute end-3 h-4 w-4 text-gray-400">
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            </label>
+                autoSubmit
+                ariaLabel="المرض"
+                title="تصفية حسب المرض"
+                triggerClassName="flex h-11 w-full items-center gap-2 bg-transparent px-3.5 text-start text-sm outline-none"
+                icon={
+                  <svg {...iconProps} className="h-4 w-4 shrink-0 text-gray-400">
+                    <path d="M4 5h16l-6 8v6l-4-2v-4L4 5z" />
+                  </svg>
+                }
+                options={[
+                  { value: "", label: "كل الأمراض" },
+                  ...diseaseList.map((d) => ({ value: d.name, label: d.name, dot: colorOf(colors.get(d.name)).dot })),
+                  ...(disease && !diseaseList.some((d) => d.name === disease) ? [{ value: disease, label: disease }] : []),
+                ]}
+              />
+            </div>
           </div>
           <div className="flex gap-2 sm:ms-2">
             <button className="btn-primary h-11 flex-1 px-6">بحث</button>

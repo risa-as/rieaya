@@ -11,6 +11,7 @@ import { getDueReminders, renderForPatient } from "@/lib/messaging";
 import { formatPhone } from "@/lib/phone";
 import { getSettings } from "@/lib/settings";
 import { createProvider } from "@/lib/whatsapp";
+import { explainError } from "@/lib/message-errors";
 
 export const metadata: Metadata = { title: "رسائل اليوم" };
 
@@ -263,7 +264,7 @@ export default async function ManualMessagesPage({ searchParams }: PageProps<"/m
                     </div>
                     <span
                       className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${failed ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}
-                      title={m.error ?? undefined}
+                      title={m.error ? explainError(m.error).title : undefined}
                     >
                       {STATUS_LABELS[m.status]?.label ?? m.status}
                     </span>

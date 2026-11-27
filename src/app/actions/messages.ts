@@ -5,6 +5,7 @@ import type { ActionState } from "@/components/action-form";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { recordManualMessage, sendDirect } from "@/lib/messaging";
+import { errorSummary } from "@/lib/message-errors";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
@@ -25,7 +26,7 @@ export async function sendViaApi(input: { patientId: string; body: string; sourc
     revalidatePath("/messages");
     revalidatePath(`/patients/${input.patientId}`);
     revalidatePath("/messages/manual");
-    return r.ok ? { ok: "تم إرسال الرسالة ✅" } : { error: r.error };
+    return r.ok ? { ok: "تم إرسال الرسالة ✅" } : { error: errorSummary(r.error) };
   } catch (e) {
     return { error: (e as Error).message };
   }

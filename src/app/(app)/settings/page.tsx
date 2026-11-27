@@ -17,6 +17,7 @@ import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSettings, SECRET_KEYS } from "@/lib/settings";
 import { createProvider, PROVIDER_OPTIONS } from "@/lib/whatsapp";
+import { Select } from "@/components/select";
 
 export const metadata: Metadata = { title: "الإعدادات" };
 
@@ -332,10 +333,16 @@ export default async function SettingsPage() {
                 <input name="name" className="input" placeholder="الاسم" required />
                 <input name="username" className="input" dir="ltr" placeholder="username" required />
                 <input name="password" type="password" className="input" placeholder="كلمة المرور" autoComplete="new-password" required />
-                <select name="role" className="input" defaultValue="STAFF">
-                  <option value="STAFF">موظف</option>
-                  <option value="ADMIN">مدير</option>
-                </select>
+                <Select
+                  name="role"
+                  defaultValue="STAFF"
+                  ariaLabel="الصلاحية"
+                  title="صلاحية المستخدم"
+                  options={[
+                    { value: "STAFF", label: "موظف", hint: "الصرف والمرضى والرسائل" },
+                    { value: "ADMIN", label: "مدير", hint: "كل الصلاحيات والإعدادات" },
+                  ]}
+                />
                 <SubmitButton className="btn-primary h-11">إضافة</SubmitButton>
               </ActionForm>
             </div>
