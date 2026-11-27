@@ -224,13 +224,9 @@ function Logo({ url, size }: { url?: string | null; size: number }) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={url} alt="" className="shrink-0 object-contain" style={{ width: mm(size), height: mm(size) }} />;
   }
-  return (
-    <span className="flex shrink-0 items-center justify-center bg-brand-600 text-white" style={{ width: mm(size), height: mm(size), borderRadius: mm(1.4) }}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden style={{ width: mm(size * 0.6), height: mm(size * 0.6) }}>
-        <path d="M12 5v14M5 12h14" />
-      </svg>
-    </span>
-  );
+  // بدون شعار مرفوع: شعار أبجد
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/abjad.png" alt="" className="shrink-0 object-contain" style={{ width: mm(size), height: mm(size), borderRadius: mm(1.4) }} />;
 }
 
 function Photo({ url, name }: { url?: string | null; name: string }) {

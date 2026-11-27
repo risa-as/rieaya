@@ -173,6 +173,8 @@ model Campaign {
   status      CampaignStatus @default(SCHEDULED)
   // فلترة حسب المرض (فارغ = الجميع)
   diseases    String[]
+  // مرضى استبعدهم الصيدلاني يدوياً من هذه الحملة
+  excludedPatientIds String[] @default([])
   totalCount  Int            @default(0)
   createdById String?
   createdAt   DateTime       @default(now())

@@ -78,10 +78,21 @@ export async function createCampaign(_prev: ActionState, fd: FormData): Promise<
   const picked = fd.getAll("diseases").map(String);
   const known = new Set((await db.disease.findMany({ select: { name: true } })).map((d) => d.name));
   const diseases = picked.filter((d) => known.has(d));
+  const excludedPatientIds = [...new Set(fd.getAll("exclude").map(String).filter(Boolean))];
   if (!title) return { error: "اكتب عنواناً للحملة" };
   if (!body) return { error: "اكتب نص الرسالة" };
   if (isNaN(scheduledAt.getTime())) return { error: "حدد وقت الإرسال" };
-  await db.campaign.create({ data: { title, body, scheduledAt, diseases, createdById: user.id } });
+  const recipients = await db.patient.count({
+    where: {
+      active: true,
+      whatsappOptIn: true,
+      whatsapp: { not: null },
+      ...(diseases.length ? { diseases: { hasSome: diseases } } : {}),
+      ...(excludedPatientIds.length ? { id: { notIn: excludedPatientIds } } : {}),
+    },
+  });
+  if (recipients === 0) return { error: "لا يوجد مستلمون: حدد مريضاً واحداً على الأقل" };
+  await db.campaign.create({ data: { title, body, scheduledAt, diseases, excludedPatientIds, createdById: user.id } });
   revalidatePath("/messages/campaigns");
   return { ok: when === "now" ? "تم إنشاء الحملة وستبدأ خلال دقيقة" : "تمت جدولة الحملة" };
 }

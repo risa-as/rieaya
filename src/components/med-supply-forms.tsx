@@ -157,8 +157,13 @@ export type DispenseRow = {
 
 /** اختيار الأدوية والكميات المصروفة الآن (للصرف الجزئي) */
 export function CustomDispense({ patientId, rows }: { patientId: string; rows: DispenseRow[] }) {
-  const [state, setState] = useState(() =>
-    Object.fromEntries(rows.map((r) => [r.medicationId, { on: !r.asNeeded && !r.dispensedToday, packs: String(r.defaultPacks ?? 1) }])),
+  const initial = (r: DispenseRow) => ({ on: !r.asNeeded && !r.dispensedToday, packs: String(r.defaultPacks ?? 1) });
+  const [saved, setState] = useState<Record<string, { on: boolean; packs: string }>>(() =>
+    Object.fromEntries(rows.map((r) => [r.medicationId, initial(r)])),
+  );
+  // دواء أُضيف بعد فتح الصفحة لا يملك حالة محفوظة بعد: نستخدم قيمته الافتراضية
+  const state: Record<string, { on: boolean; packs: string }> = Object.fromEntries(
+    rows.map((r) => [r.medicationId, saved[r.medicationId] ?? initial(r)]),
   );
   const chosen = rows.filter((r) => state[r.medicationId]?.on);
 
@@ -177,7 +182,7 @@ export function CustomDispense({ patientId, rows }: { patientId: string; rows: D
                 name="pm"
                 value={r.medicationId}
                 checked={s.on}
-                onChange={(e) => setState((p) => ({ ...p, [r.medicationId]: { ...p[r.medicationId], on: e.target.checked } }))}
+                onChange={(e) => setState((p) => ({ ...p, [r.medicationId]: { ...(p[r.medicationId] ?? initial(r)), on: e.target.checked } }))}
                 className="h-4 w-4 shrink-0 accent-brand-600"
                 aria-label={r.tradeName}
               />
@@ -202,7 +207,7 @@ export function CustomDispense({ patientId, rows }: { patientId: string; rows: D
                   dir="ltr"
                   disabled={!s.on}
                   value={s.packs}
-                  onChange={(e) => setState((p) => ({ ...p, [r.medicationId]: { ...p[r.medicationId], packs: e.target.value } }))}
+                  onChange={(e) => setState((p) => ({ ...p, [r.medicationId]: { ...(p[r.medicationId] ?? initial(r)), packs: e.target.value } }))}
                   className="h-full min-w-0 flex-1 bg-transparent px-2 text-sm outline-none"
                   aria-label={`عدد عبوات ${r.tradeName}`}
                 />

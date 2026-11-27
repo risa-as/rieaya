@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { Prisma, TemplateCategory } from "@/generated/prisma/client";
 import { deleteTemplate } from "@/app/actions/messages";
 import { SubmitButton } from "@/components/action-form";
-import { CopyButton, TemplateEditor } from "@/components/template-editor";
+import { ClearSavedParam, CopyButton, TemplateEditor } from "@/components/template-editor";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { addDays, formatDate } from "@/lib/format";
@@ -45,6 +45,7 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/messag
   const cat = CAT_KEYS.find((k) => k === one(sp.cat));
   const q = one(sp.q).trim();
   const editId = one(sp.edit);
+  const savedId = one(sp.saved);
 
   const where: Prisma.MessageTemplateWhereInput = {
     ...(cat ? { category: cat } : {}),
@@ -81,6 +82,7 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/messag
 
   return (
     <div className="space-y-5">
+      {savedId && <ClearSavedParam />}
       {/* ================= الرأس ================= */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3.5">
@@ -138,10 +140,14 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/messag
                 const c = CATS[t.category];
                 const vars = TEMPLATE_VARIABLES.filter((v) => t.body.includes(v.key));
                 const active = editing?.id === t.id;
+                const saved = savedId === t.id;
                 return (
                   <article
                     key={t.id}
-                    className={`group flex flex-col overflow-hidden rounded-lg border bg-white transition hover:shadow-md ${active ? "border-brand-400 ring-2 ring-brand-100" : "border-gray-200 hover:border-gray-300"}`}
+                    id={`tpl-${t.id}`}
+                    className={`group flex scroll-mt-28 flex-col overflow-hidden rounded-lg border bg-white transition hover:shadow-md ${
+                      active ? "border-brand-400 ring-2 ring-brand-100" : saved ? "saved-flash border-emerald-300" : "border-gray-200 hover:border-gray-300"
+                    }`}
                   >
                     <header className="flex items-center gap-3 p-4 pb-3">
                       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${c.soft}`}>
@@ -155,6 +161,12 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/messag
                         </p>
                       </div>
                       {active && <span className="rounded-md bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">قيد التعديل</span>}
+                      {saved && (
+                        <span className="saved-badge inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                          <Icon className="h-3 w-3"><path d="M20 6L9 17l-5-5" /></Icon>
+                          تم الحفظ
+                        </span>
+                      )}
                     </header>
 
                     <div className="mx-4 rounded-lg bg-[#efeae2] p-2.5 ring-1 ring-inset ring-black/5">

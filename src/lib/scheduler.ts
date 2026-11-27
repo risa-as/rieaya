@@ -42,6 +42,7 @@ async function expandCampaigns(s: AppSettings) {
         whatsappOptIn: true,
         whatsapp: { not: null },
         ...(c.diseases.length ? { diseases: { hasSome: c.diseases } } : {}),
+        ...(c.excludedPatientIds.length ? { id: { notIn: c.excludedPatientIds } } : {}),
       },
       include: patientInclude,
     });

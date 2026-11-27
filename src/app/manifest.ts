@@ -11,6 +11,10 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "ar",
     background_color: "#f4f7f6",
     theme_color: "#0d9488",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
+    icons: [
+      { src: "/abjad-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/abjad-512.png", sizes: "512x512", type: "image/png" },
+    ],
   };
 }
+

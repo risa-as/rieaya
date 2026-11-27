@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           {/* الشعار */}
           <Link href="/" className="flex shrink-0 items-center gap-2.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon.svg" alt="" className="h-9 w-9" />
+            <img src="/abjad.png" alt="أبجد" width={36} height={36} className="h-9 w-9 rounded-lg bg-white object-contain ring-1 ring-gray-200" />
             <span className="text-xl font-extrabold text-brand-800">رعاية</span>
           </Link>
 

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { saveTemplate } from "@/app/actions/messages";
 import { fillSample, TEMPLATE_VARIABLES } from "@/lib/template";
 import { ActionForm, SubmitButton } from "./action-form";
@@ -25,6 +26,7 @@ export function TemplateEditor({
   const [body, setBody] = useState(template?.body ?? "");
   const ta = useRef<HTMLTextAreaElement>(null);
   const editing = !!template;
+  const router = useRouter();
 
   const insert = (key: string) => {
     const el = ta.current;
@@ -43,6 +45,11 @@ export function TemplateEditor({
       action={async (prev, fd) => {
         const r = await saveTemplate(prev, fd);
         if (r?.ok && !editing) setBody("");
+        // بعد حفظ التعديل: الخروج من وضع التعديل وإبراز البطاقة المحفوظة
+        if (r?.ok && template) {
+          router.replace(`/messages/templates?saved=${template.id}#tpl-${template.id}`);
+          return null;
+        }
         return r;
       }}
       resetOnSuccess={!editing}
@@ -162,4 +169,18 @@ export function CopyButton({ text }: { text: string }) {
       )}
     </button>
   );
+}
+
+/** يزيل ?saved من الرابط بعد عرض تأثير «تم الحفظ» حتى لا يتكرر عند إعادة التحميل */
+export function ClearSavedParam() {
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("saved")) return;
+    const t = setTimeout(() => {
+      url.searchParams.delete("saved");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search);
+    }, 2500);
+    return () => clearTimeout(t);
+  }, []);
+  return null;
 }
