@@ -24,6 +24,8 @@ model User {
   role         Role     @default(STAFF)
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
+  // آخر تغيير لكلمة المرور — الجلسات الصادرة قبله تصبح غير صالحة
+  passwordChangedAt DateTime?
 
   dispensings Dispensing[]
   messages    Message[]

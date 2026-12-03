@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import {
   createUserAction,
-  resetPasswordAction,
   saveSettingsAction,
   sendTestAction,
   testProviderAction,
@@ -10,11 +9,14 @@ import {
 } from "@/app/actions/settings";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { DiseaseManager } from "@/components/disease-manager";
+import { PasswordDialog } from "@/components/password-dialog";
+import { UserEditDialog } from "@/components/user-edit-dialog";
 import { PhotoField, ToggleCard } from "@/components/form-fields";
 import { ProviderFields } from "@/components/provider-fields";
 import { VariableChips } from "@/components/variable-chips";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { formatDate } from "@/lib/format";
 import { getSettings, SECRET_KEYS } from "@/lib/settings";
 import { createProvider, PROVIDER_OPTIONS } from "@/lib/whatsapp";
 import { Select } from "@/components/select";
@@ -273,48 +275,75 @@ export default async function SettingsPage() {
 
           {/* ---------- المستخدمون ---------- */}
           <Panel id="users" icon={IC.users} title="المستخدمون" hint="من يستطيع الدخول للنظام" count={users.length}>
-            <ul className="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200">
+            <ul className="space-y-2.5">
               {users.map((u) => (
-                <li key={u.id} className={`flex flex-wrap items-center gap-3 p-3 ${u.active ? "" : "bg-gray-50"}`}>
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${u.role === "ADMIN" ? "bg-brand-600 text-white" : "bg-gray-100 text-gray-600"} ${u.active ? "" : "opacity-50"}`}>
-                    {u.name.trim().slice(0, 1)}
+                <li
+                  key={u.id}
+                  className={`group relative flex flex-wrap items-center gap-x-4 gap-y-3 overflow-hidden rounded-xl border p-3.5 transition sm:flex-nowrap ${
+                    u.active ? "border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm" : "border-dashed border-gray-200 bg-gray-50/70"
+                  }`}
+                >
+                  {/* شريط لوني جانبي حسب الصلاحية */}
+                  <span className={`absolute inset-y-0 start-0 w-1 ${!u.active ? "bg-gray-300" : u.role === "ADMIN" ? "bg-brand-500" : "bg-sky-400"}`} aria-hidden />
+
+                  {/* الصورة الرمزية */}
+                  <span className="relative shrink-0">
+                    <span
+                      className={`flex h-12 w-12 items-center justify-center rounded-xl text-lg font-extrabold ${
+                        !u.active ? "bg-gray-200 text-gray-400" : u.role === "ADMIN" ? "bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-sm shadow-brand-600/30" : "bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200"
+                      }`}
+                    >
+                      {u.name.trim().slice(0, 1)}
+                    </span>
+                    <span className={`absolute -bottom-0.5 -end-0.5 h-3.5 w-3.5 rounded-full ring-2 ring-white ${u.active ? "bg-emerald-500" : "bg-gray-300"}`} title={u.active ? "فعّال" : "موقوف"} />
                   </span>
+
+                  {/* الاسم والتفاصيل */}
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-extrabold text-gray-900">{u.name}</span>
-                      {u.id === me.id && <span className="rounded bg-gray-900 px-1.5 py-px text-[10px] font-bold text-white">أنت</span>}
-                      <span className={`rounded-md px-1.5 py-px text-[10px] font-bold ring-1 ring-inset ${u.role === "ADMIN" ? "bg-brand-50 text-brand-700 ring-brand-200" : "bg-gray-50 text-gray-600 ring-gray-200"}`}>
+                      <span className={`truncate text-[15px] font-extrabold ${u.active ? "text-gray-900" : "text-gray-500"}`}>{u.name}</span>
+                      {u.id === me.id && <span className="rounded-md bg-gray-900 px-1.5 py-px text-[10px] font-bold text-white">أنت</span>}
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md px-1.5 py-px text-[10px] font-bold ring-1 ring-inset ${
+                          u.role === "ADMIN" ? "bg-brand-50 text-brand-700 ring-brand-200" : "bg-sky-50 text-sky-700 ring-sky-200"
+                        }`}
+                      >
+                        <Icon className="h-3 w-3">{u.role === "ADMIN" ? <path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" /> : <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" /></>}</Icon>
                         {u.role === "ADMIN" ? "مدير" : "موظف"}
                       </span>
                       {!u.active && <span className="rounded-md bg-red-50 px-1.5 py-px text-[10px] font-bold text-red-700 ring-1 ring-inset ring-red-200">موقوف</span>}
                     </p>
-                    <p className="text-xs text-gray-400" dir="ltr">@{u.username}</p>
+                    <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-500">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-gray-600">
+                        <span dir="ltr">@{u.username}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Icon className="h-3 w-3 text-gray-400"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></Icon>
+                        أُضيف {formatDate(u.createdAt)}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Icon className="h-3 w-3 text-gray-400"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 018 0v4" /></Icon>
+                        {u.passwordChangedAt ? `آخر تغيير لكلمة المرور ${formatDate(u.passwordChangedAt)}` : "لم تُغيَّر كلمة المرور بعد"}
+                      </span>
+                    </p>
                   </div>
-                  <div className="flex w-full flex-wrap items-start gap-2 sm:w-auto">
-                    <details className="group relative">
-                      <summary className="btn-secondary h-9 cursor-pointer list-none text-xs [&::-webkit-details-marker]:hidden">
-                        <Icon className="h-3.5 w-3.5"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 018 0v4" /></Icon>
-                        كلمة المرور
-                      </summary>
-                      <div className="mt-2 sm:absolute sm:end-0 sm:z-10 sm:w-72 sm:rounded-lg sm:border sm:border-gray-200 sm:bg-white sm:p-3 sm:shadow-lg">
-                        <ActionForm action={resetPasswordAction} className="flex gap-1.5">
-                          <input type="hidden" name="id" value={u.id} />
-                          <input name="password" type="password" className="input h-9 min-w-0 flex-1 text-sm" placeholder="كلمة مرور جديدة" autoComplete="new-password" />
-                          <SubmitButton className="btn-primary h-9 px-3 text-xs" pendingText="...">تغيير</SubmitButton>
-                        </ActionForm>
-                      </div>
-                    </details>
+
+                  {/* الإجراءات */}
+                  <div className="flex w-full shrink-0 items-center gap-2 border-t border-gray-100 pt-3 sm:w-auto sm:border-0 sm:pt-0">
+                    <UserEditDialog target={{ id: u.id, name: u.name, username: u.username, role: u.role }} self={u.id === me.id} />
+                    <PasswordDialog target={{ id: u.id, name: u.name, username: u.username, role: u.role }} self={u.id === me.id} />
                     {u.id !== me.id && (
                       <form action={toggleUserAction}>
                         <input type="hidden" name="id" value={u.id} />
                         <SubmitButton
-                          className={`btn h-9 px-3 text-xs ring-1 ring-inset ${u.active ? "text-red-600 ring-red-200 hover:bg-red-50" : "text-brand-700 ring-brand-200 hover:bg-brand-50"}`}
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold ring-1 ring-inset transition ${u.active ? "bg-white text-red-600 ring-red-200 hover:bg-red-50" : "bg-brand-600 text-white ring-brand-600 hover:bg-brand-700"}`}
                           pendingText="..."
                           tone={u.active ? "danger" : undefined}
                           confirmTitle={u.active ? `إيقاف حساب ${u.name}؟` : undefined}
                           confirm={u.active ? "لن يستطيع الدخول للنظام حتى تعيد تفعيله." : undefined}
                           confirmLabel={u.active ? "إيقاف" : undefined}
                         >
+                          <Icon className="h-3.5 w-3.5">{u.active ? <><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></> : <path d="M20 6L9 17l-5-5" />}</Icon>
                           {u.active ? "إيقاف" : "تفعيل"}
                         </SubmitButton>
                       </form>

@@ -3,7 +3,7 @@
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/action-form";
-import { requireAdmin } from "@/lib/auth";
+import { createSession, requireAdmin, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normalizePhone } from "@/lib/phone";
 import { deleteImage, saveImage } from "@/lib/uploads";
@@ -125,12 +125,60 @@ export async function createUserAction(_prev: ActionState, fd: FormData): Promis
   return { ok: `تم إنشاء حساب ${name}` };
 }
 
-export async function resetPasswordAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
-  await requireAdmin();
-  const password = str(fd, "password");
-  if (password.length < 8) return { error: "كلمة المرور 8 أحرف على الأقل" };
-  await db.user.update({ where: { id: str(fd, "id") }, data: { passwordHash: await bcrypt.hash(password, 10) } });
-  return { ok: "تم تغيير كلمة المرور" };
+/** تعديل بيانات مستخدم: الاسم، اسم الدخول، والصلاحية (لغير حسابك فقط) */
+export async function updateUserAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const id = str(fd, "id");
+  const name = str(fd, "name");
+  const username = str(fd, "username").toLowerCase();
+  if (!name) return { error: "أدخل الاسم" };
+  if (name.length > 60) return { error: "الاسم طويل جداً" };
+  if (!/^[a-z0-9._-]{3,30}$/.test(username)) return { error: "اسم الدخول: من 3 إلى 30 حرفاً إنجليزياً أو رقماً (يُسمح بـ . _ -)" };
+
+  const user = await db.user.findUnique({ where: { id }, select: { id: true, username: true, name: true, role: true } });
+  if (!user) return { error: "المستخدم غير موجود" };
+  if (username !== user.username && (await db.user.findUnique({ where: { username } }))) return { error: `اسم الدخول «${username}» مستخدم لحساب آخر` };
+
+  // لا يغيّر المدير صلاحيته بنفسه (حتى لا يُقفل النظام بدون مدير)
+  const role = id === admin.id ? user.role : str(fd, "role") === "ADMIN" ? "ADMIN" : "STAFF";
+  if (name === user.name && username === user.username && role === user.role) return { error: "لم تغيّر أي شيء" };
+
+  await db.user.update({ where: { id }, data: { name, username, role } });
+  revalidatePath("/settings");
+  revalidatePath("/", "layout");
+  return { ok: username !== user.username ? `تم الحفظ. اسم الدخول الجديد: ${username}` : "تم حفظ التعديلات" };
+}
+
+/**
+ * تغيير كلمة مرور مستخدم:
+ * - أي مستخدم يغيّر كلمته بنفسه بعد إدخال الكلمة الحالية
+ * - المدير يعيّن كلمة جديدة لأي مستخدم آخر بدون الكلمة القديمة
+ * بعد التغيير تُلغى كل الجلسات السابقة لذلك الحساب (ويبقى من غيّر كلمته مسجلاً على هذا الجهاز).
+ */
+export async function changePasswordAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await requireUser();
+  const id = str(fd, "id") || me.id;
+  const self = id === me.id;
+  if (!self && me.role !== "ADMIN") return { error: "لا تملك صلاحية تغيير كلمة مرور مستخدم آخر" };
+
+  const password = String(fd.get("password") ?? "");
+  const confirm = String(fd.get("confirm") ?? "");
+  if (password.length < 8) return { error: "كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل" };
+  if (password.length > 128) return { error: "كلمة المرور طويلة جداً" };
+  if (password !== confirm) return { error: "كلمتا المرور غير متطابقتين" };
+
+  const user = await db.user.findUnique({ where: { id }, select: { passwordHash: true, name: true } });
+  if (!user) return { error: "المستخدم غير موجود" };
+
+  if (self) {
+    const current = String(fd.get("current") ?? "");
+    if (!current || !(await bcrypt.compare(current, user.passwordHash))) return { error: "كلمة المرور الحالية غير صحيحة" };
+  }
+  if (await bcrypt.compare(password, user.passwordHash)) return { error: "اختر كلمة مرور مختلفة عن الحالية" };
+
+  await db.user.update({ where: { id }, data: { passwordHash: await bcrypt.hash(password, 10), passwordChangedAt: new Date() } });
+  if (self) await createSession(id);
+  return { ok: self ? "تم تغيير كلمة المرور. سُجّل خروج أي جهاز آخر كان يستخدم حسابك." : `تم تغيير كلمة مرور ${user.name}، وسُجّل خروجه من كل الأجهزة.` };
 }
 
 export async function toggleUserAction(fd: FormData) {

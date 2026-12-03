@@ -64,6 +64,8 @@ export function Select({
   const [active, setActive] = useState(0);
   const [pos, setPos] = useState<{ top: number; left: number; width: number; up: boolean } | null>(null);
   const [mobile, setMobile] = useState(false);
+  /** مكان رسم القائمة: body، أو النافذة (<dialog>) التي يقع فيها الحقل */
+  const [host, setHost] = useState<HTMLElement | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const hidden = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -149,6 +151,7 @@ export function Select({
   }, [active]);
 
   const openMenu = () => {
+    setHost(btn.current?.closest("dialog") ?? document.body);
     setActive(Math.max(0, options.findIndex((o) => o.value === value)));
     setQ("");
     setOpen(true);
@@ -273,7 +276,8 @@ export function Select({
           className="pointer-events-none absolute bottom-0 start-1/2 h-px w-px opacity-0"
         />
       )}
-      {typeof document !== "undefined" && panel ? createPortal(panel, document.body) : null}
+      {/* داخل نافذة <dialog> نضع القائمة فيها، وإلا ستظهر تحت طبقة النافذة */}
+      {host && panel ? createPortal(panel, host) : null}
     </div>
   );
 }

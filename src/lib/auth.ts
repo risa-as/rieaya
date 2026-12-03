@@ -44,9 +44,11 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     if (!payload.sub) return null;
     const user = await db.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, name: true, username: true, role: true, active: true },
+      select: { id: true, name: true, username: true, role: true, active: true, passwordChangedAt: true },
     });
     if (!user || !user.active) return null;
+    // جلسة صدرت قبل آخر تغيير لكلمة المرور ← تسجيل خروج تلقائي
+    if (user.passwordChangedAt && (payload.iat ?? 0) < Math.floor(user.passwordChangedAt.getTime() / 1000)) return null;
     return { id: user.id, name: user.name, username: user.username, role: user.role };
   } catch {
     return null;
